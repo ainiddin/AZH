@@ -1,0 +1,30 @@
+services:
+  azh:
+    build: .
+    image: azh:latest
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # без домена: сайт на http://<ip-сервера>:8080
+      - "${AZH_PORT:-8080}:8080"
+
+  # HTTPS с бесплатным сертификатом Let's Encrypt — нужен домен, направленный на сервер.
+  # Запуск: docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [azh]
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

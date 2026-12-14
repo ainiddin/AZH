@@ -1,17 +1,18 @@
-import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
-import { exportReport } from '../src/main/excel/export'
-import { writeTemplate } from '../src/main/excel/template'
-import { readWorkbook } from '../src/main/excel/read'
+import { exportReport } from '../src/server/excel/export'
+import { writeTemplate } from '../src/server/excel/template'
+import { readWorkbook } from '../src/server/excel/read'
 import { applyImport, buildImportPlan, summarizePlan } from '@shared/excel/importPlan'
 import { seedData } from '@shared/seed'
 import type { DataSet } from '@shared/types'
 
-const dir = mkdtempSync(join(tmpdir(), 'azh-test-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+async function load(buf: Buffer): Promise<ExcelJS.Workbook> {
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(buf as unknown as ArrayBuffer)
+  return wb
+}
+const save = async (wb: ExcelJS.Workbook) => Buffer.from(await wb.xlsx.writeBuffer())
 
 let n = 0
 const ctx = { by: 'Тест', nowIso: '2026-11-24T10:00:00.000Z', newId: (p: string) => `${p}-rt${++n}` }
@@ -28,10 +29,7 @@ function sample(): DataSet {
 
 describe('Excel: экспорт → импорт', () => {
   it('отчёт содержит все листы, форматы, скрытый ID и формулы итогов', async () => {
-    const path = join(dir, 'report.xlsx')
-    await exportReport(path, sample(), 'Тест')
-    const wb = new ExcelJS.Workbook()
-    await wb.xlsx.readFile(path)
+    const wb = await load(await exportReport(sample(), 'Тест'))
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Сводка', 'Продажи', 'Склад', 'Закупки', 'Расходы', 'Каналы', 'По месяцам'])
     const sales = wb.getWorksheet('Продажи')!
     expect(sales.getColumn(1).hidden).toBe(true)
@@ -45,9 +43,8 @@ describe('Excel: экспорт → импорт', () => {
 
   it('выгрузка, импортированная обратно без правок, не создаёт дублей', async () => {
     const data = sample()
-    const path = join(dir, 'report2.xlsx')
-    await exportReport(path, data, 'Тест')
-    const plan = buildImportPlan(await readWorkbook(path), data, ctx)
+    const buf = await exportReport(data, 'Тест')
+    const plan = buildImportPlan(await readWorkbook(buf, 'report.xlsx'), data, ctx)
     expect(plan.fileErrors).toEqual([])
     expect(plan.rows.every((r) => r.errors.length === 0)).toBe(true)
     expect(plan.rows.map((r) => r.action)).toEqual(['same', 'same', 'same', 'same'])
@@ -58,14 +55,10 @@ describe('Excel: экспорт → импорт', () => {
 
   it('правка в Excel обновляет запись по ID', async () => {
     const data = sample()
-    const path = join(dir, 'report3.xlsx')
-    await exportReport(path, data, 'Тест')
-    const wb = new ExcelJS.Workbook()
-    await wb.xlsx.readFile(path)
+    const wb = await load(await exportReport(data, 'Тест'))
     wb.getWorksheet('Продажи')!.getCell('E2').value = 21000
     wb.getWorksheet('Продажи')!.getCell('H3').value = 'Оплачено'
-    await wb.xlsx.writeFile(path)
-    const plan = buildImportPlan(await readWorkbook(path), data, ctx)
+    const plan = buildImportPlan(await readWorkbook(await save(wb), 'report.xlsx'), data, ctx)
     const sales = plan.rows.filter((r) => r.kind === 'sale')
     expect(sales.map((r) => r.action)).toEqual(['update', 'update'])
     const next = applyImport(data, plan.rows)
@@ -77,10 +70,7 @@ describe('Excel: экспорт → импорт', () => {
 
 describe('Excel: шаблон', () => {
   it('листы, выпадающие списки, пример пропускается при импорте', async () => {
-    const path = join(dir, 'template.xlsx')
-    await writeTemplate(path, ['Тёмно-синий', 'Бежевый', 'Чёрный', 'Коричневый'])
-    const wb = new ExcelJS.Workbook()
-    await wb.xlsx.readFile(path)
+    const wb = await load(await writeTemplate(['Тёмно-синий', 'Бежевый', 'Чёрный', 'Коричневый']))
     const sales = wb.getWorksheet('Продажи')!
     expect(sales.getRow(1).values).toContain('Цвет')
     expect(sales.getCell('C5').dataValidation).toMatchObject({ type: 'list' })
@@ -89,18 +79,15 @@ describe('Excel: шаблон', () => {
 
     // пользователь заполнил строку под примером
     sales.getRow(3).values = [null, new Date(Date.UTC(2026, 10, 20)), 'Коричневый', 1, '19 500', null, 'TikTok', 'Оплачено', 'Мадина', 'Покупатель']
-    await wb.xlsx.writeFile(path)
-    const plan = buildImportPlan(await readWorkbook(path), seedData(), ctx)
+    const plan = buildImportPlan(await readWorkbook(await save(wb), 'template.xlsx'), seedData(), ctx)
     expect(plan.fileErrors).toEqual([])
     expect(plan.rows).toHaveLength(1)
     expect(plan.rows[0].record).toMatchObject({ date: '2026-11-20', color: 'Коричневый', price: 19500, channel: 'TikTok', buyer: 'Мадина' })
   })
 
   it('CSV с точкой с запятой', async () => {
-    const { writeFileSync } = await import('fs')
-    const path = join(dir, 'exp.csv')
-    writeFileSync(path, '﻿Дата;Категория;Сумма, ₸;Комментарий\n01.12.2026;Упаковка;"1 200,50";коробки\n', 'utf8')
-    const plan = buildImportPlan(await readWorkbook(path), seedData(), ctx)
+    const csv = Buffer.from('﻿Дата;Категория;Сумма, ₸;Комментарий\n01.12.2026;Упаковка;"1 200,50";коробки\n', 'utf8')
+    const plan = buildImportPlan(await readWorkbook(csv, 'exp.csv'), seedData(), ctx)
     expect(plan.rows[0].record).toMatchObject({ date: '2026-12-01', category: 'Упаковка', amount: 1200.5, note: 'коробки' })
   })
 })

@@ -1,0 +1,60 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply min-h-dvh bg-bg font-sans text-[15px] leading-[1.45] text-ink antialiased md:text-[14px];
+  }
+  h1,
+  h2 {
+    @apply font-serif font-semibold tracking-wide;
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    @apply opacity-40;
+  }
+  input[type='date'] {
+    @apply appearance-none;
+  }
+  ::selection {
+    @apply bg-gold/30;
+  }
+}
+
+@layer components {
+  .section-title {
+    @apply mb-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted;
+  }
+  .tbl {
+    @apply w-full border-collapse text-[13px];
+  }
+  .tbl th {
+    @apply whitespace-nowrap border-b border-line px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted;
+  }
+  .tbl td {
+    @apply border-b border-line px-2 py-2.5 align-middle;
+  }
+  .tbl tr:last-child td {
+    @apply border-b-0;
+  }
+  .tbl .num {
+    @apply text-right tabular-nums;
+  }
+  .tbl tbody tr:not(.total):hover td {
+    @apply bg-soft/40;
+  }
+  /* отступ под нижнее меню на телефоне */
+  .pb-tabbar {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}

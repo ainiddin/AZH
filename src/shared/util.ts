@@ -22,7 +22,8 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 export function fmtKzt(n: number, digits = 0): string {
   return (
-    n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + ' ₸'
+    // неразрывный пробел: «₸» не отрывается от суммы при переносе
+    n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + '\u00a0₸'
   )
 }
 

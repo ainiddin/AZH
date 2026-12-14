@@ -30,15 +30,3 @@ export const COLOR_SWATCH: Record<string, string> = {
 
 export const STATUS_LABEL = { paid: 'Оплачено', reserved: 'Бронь' } as const
 export const DELIVERY_LABEL = { buyer: 'Покупатель', us: 'Мы' } as const
-
-export const DATA_FILES = {
-  purchases: 'data/purchases.json',
-  sales: 'data/sales.json',
-  expenses: 'data/expenses.json',
-  config: 'data/config.json'
-} as const
-export const LOCK_FILE = 'lock.json'
-
-export const LOCK_TTL_MS = 10 * 60 * 1000
-export const HEARTBEAT_MS = 2 * 60 * 1000
-export const POLL_MS = 60 * 1000

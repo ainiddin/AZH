@@ -54,13 +54,6 @@ export const ConfigSchema = z.object({
   minPrice: money
 })
 
-export const LockSchema = z.object({
-  holder: z.string().nullable(),
-  device: z.string().nullable().optional(),
-  since: z.string().nullable().optional(),
-  expiresAt: z.string().nullable().optional()
-})
-
 export const DataSetSchema = z.object({
   purchases: z.array(PurchaseSchema),
   sales: z.array(SaleSchema),

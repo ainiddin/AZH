@@ -4,7 +4,6 @@ import type {
   CostSchema,
   DataSetSchema,
   ExpenseSchema,
-  LockSchema,
   PurchaseItemSchema,
   PurchaseSchema,
   SaleSchema
@@ -19,6 +18,5 @@ export type Purchase = z.infer<typeof PurchaseSchema>
 export type Sale = z.infer<typeof SaleSchema>
 export type Expense = z.infer<typeof ExpenseSchema>
 export type Config = z.infer<typeof ConfigSchema>
-export type Lock = z.infer<typeof LockSchema>
 export type DataSet = z.infer<typeof DataSetSchema>
 export type Collection = 'purchases' | 'sales' | 'expenses'

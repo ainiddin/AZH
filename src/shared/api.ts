@@ -1,59 +1,34 @@
-import type { DataSet } from './types'
-import type { EngineState, SyncErrorCode } from './sync/SyncEngine'
-import type { CommitInfo } from './sync/RemoteStore'
-import type { Workbook } from './excel/importPlan'
+import type { Expense, Purchase, Sale } from './types'
 
-export type ApiResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: SyncErrorCode | 'error'; message: string; info?: Record<string, unknown> } }
-
-export interface SettingsView {
-  configured: boolean
-  user: string
-  owner: string
-  repo: string
-  deviceId: string
-  hasToken: boolean
+/** Ключи Supabase для входа из браузера — отдаёт сервер, чтобы не зашивать их в сборку. */
+export interface PublicConfig {
+  supabaseUrl: string
+  supabaseAnonKey: string
 }
 
-export interface SetupInput {
-  user: string
-  owner: string
-  repo: string
-  /** пусто — оставить сохранённый токен */
-  token?: string
+export interface Me {
+  email: string
+  /** имя, которое видят другие: «Кто ввёл», «История» */
+  name: string
 }
 
-export interface OpenedWorkbook {
+export interface ActivityEntry {
+  id: number
+  at: string
+  user: string
+  action: string
+  details: string
+}
+
+/** Записи из Excel, отобранные в предпросмотре импорта. */
+export interface ImportPayload {
   fileName: string
-  sheets: Workbook
+  sales: Sale[]
+  expenses: Expense[]
+  purchases: Purchase[]
 }
 
-/** Мост preload → renderer (window.api). Все вызовы возвращают ApiResult. */
-export interface AzhApi {
-  settings: {
-    get(): Promise<ApiResult<SettingsView>>
-    save(input: SetupInput): Promise<ApiResult<{ needsInit: boolean; isPrivate: boolean }>>
-  }
-  sync: {
-    state(): Promise<ApiResult<EngineState | null>>
-    onState(fn: (s: EngineState) => void): () => void
-    initRepo(): Promise<ApiResult<void>>
-    pull(): Promise<ApiResult<void>>
-    start(force?: boolean): Promise<ApiResult<void>>
-    push(release?: boolean): Promise<ApiResult<string | null>>
-    cancel(): Promise<ApiResult<void>>
-    revert(): Promise<ApiResult<void>>
-    discardRecovery(): Promise<ApiResult<void>>
-    updateDraft(data: DataSet, note?: string): Promise<ApiResult<void>>
-    history(): Promise<ApiResult<CommitInfo[]>>
-  }
-  excel: {
-    exportReport(data: DataSet): Promise<ApiResult<string | null>>
-    saveTemplate(colors: string[]): Promise<ApiResult<string | null>>
-    open(): Promise<ApiResult<OpenedWorkbook | null>>
-  }
-  app: {
-    version(): Promise<ApiResult<string>>
-  }
+/** Ответ сервера с ошибкой: { error: 'текст для пользователя' } */
+export interface ApiError {
+  error: string
 }
